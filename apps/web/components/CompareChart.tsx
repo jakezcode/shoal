@@ -16,7 +16,7 @@ const H = 280;
 const PAD = { top: 14, right: 12, bottom: 26, left: 44 };
 
 /** Every line rebased to 100 at the start, so different prices share one scale. */
-export function CompareChart({ series }: { series: Series[] }) {
+export function CompareChart({ series, label = "1 year, price only" }: { series: Series[]; label?: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(700);
   const [hover, setHover] = useState<number | null>(null);
@@ -64,7 +64,7 @@ export function CompareChart({ series }: { series: Series[] }) {
           );
         })}
         <span className="num ml-auto text-[12px] text-ink-faint">
-          {hover != null ? new Date(`${dates[hover]}T00:00:00`).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) : "1 year, price only"}
+          {hover != null ? new Date(`${dates[hover]}T00:00:00`).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) : label}
         </span>
       </div>
       <svg

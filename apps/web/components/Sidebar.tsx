@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, GitCompareArrows, TerminalSquare, Plug, FolderGit2, Sparkles } from "lucide-react";
+import { LayoutGrid, GitCompareArrows, TerminalSquare, Plug, FolderGit2, Sparkles, FileText } from "lucide-react";
 import { Logo } from "./Logo";
 import { REPO_URL } from "@/lib/shoal";
 
@@ -10,6 +10,7 @@ const NAV = [
   { group: "Market", items: [
     { href: "/", label: "Overview", icon: LayoutGrid },
     { href: "/ask", label: "Ask", icon: Sparkles },
+    { href: "/reports", label: "Reports", icon: FileText },
     { href: "/compare", label: "Compare", icon: GitCompareArrows },
   ] },
   { group: "Developers", items: [

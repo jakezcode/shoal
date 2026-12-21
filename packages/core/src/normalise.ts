@@ -110,6 +110,8 @@ const n = (v: number | undefined | null): number | null =>
 /** Percentages and ratios to 3 decimal places. Agents pay per token; 3.160707737440411 says nothing 3.161 doesn't. */
 const r = (v: number | undefined | null): number | null => {
   const x = n(v);
+  // The feed uses ±99999.99 as a "not meaningful" placeholder (e.g. P/E for a company with no earnings).
+  if (x != null && Math.abs(x) >= 99999) return null;
   return x == null ? null : Math.round(x * 1000) / 1000;
 };
 
@@ -132,7 +134,7 @@ export function normaliseTicker(input: string): string {
 }
 
 /** The feed shouts names in capitals. Title-case them, keeping short all-caps words (ETF, ASX). */
-const ACRONYMS = new Set(["ETF", "ASX", "S&P", "AUD", "USD", "US", "UK", "NZ", "REIT", "ESG", "AI", "II", "III", "IV", "ANZ", "AMP", "IAG", "TPG", "REA", "NIB", "ASB"]);
+const ACRONYMS = new Set(["ETF", "ASX", "S&P", "AUD", "USD", "US", "UK", "NZ", "REIT", "ESG", "AI", "II", "III", "IV", "MSCI", "ANZ", "AMP", "IAG", "TPG", "REA", "NIB", "ASB"]);
 const SMALL = new Set(["of", "and", "the", "for", "in", "on", "at", "to", "ex"]);
 
 function tidyWord(w: string, first: boolean): string {
@@ -250,7 +252,7 @@ export function toEtfFundamentals(ticker: string, header: RawEtfHeader, s: RawEt
   return {
     kind: "etf",
     ticker,
-    trackingIndex: header.trackingIndex ?? null,
+    trackingIndex: header.trackingIndex && header.trackingIndex !== "N/A" ? header.trackingIndex : null,
     fundType: header.fundType ?? null,
     mer: n(f.managementFeePercent),
     netAssets: n(header.netAssets),

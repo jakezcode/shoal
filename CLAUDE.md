@@ -3,8 +3,8 @@
 An MCP server for live ASX data, plus a Next.js dashboard that calls the same tools.
 
 ## Layout
-- `packages/core`: the data client (`Shoal`), pure normalisers, and the tool catalogue (`tools.ts`). **All tool definitions live here.** The MCP server and the web API both read this list. Never define a tool in only one of them.
-- `packages/mcp`: stdio MCP server, a thin loop over the catalogue.
+- `packages/core`: the data client (`Shoal`), pure normalisers, and the tool catalogue (`tools.ts`). **All tool definitions live here.** The MCP server and the web API both read this list. Never define a data tool in only one of them (`publish_report`, below, is the one deliberate exception).
+- `packages/mcp`: stdio MCP server, a thin loop over the catalogue, plus one local-only tool, `publish_report`. It writes JSON reports to `~/.shoal/reports` (`SHOAL_REPORTS_DIR`) via `@shoal/core/reports`. It's deliberately not in the shared catalogue, so the web API can never write to disk. The dashboard renders reports at `/reports/[id]` with live numbers beside the frozen analysis.
 - `apps/web`: Next.js 16 app router. `/api/tools/[name]` runs any tool over HTTP. `/api/ask` is a streaming manual tool-use loop (Anthropic SDK, beta messages for server-side fallbacks) that streams NDJSON events to `components/Ask.tsx`. It sends earlier turns back as plain text only. Ask is passcode-gated (`lib/ask-auth.ts`, `SHOAL_ASK_PASSCODE`) and fails closed when the passcode is unset. Keep it that way. The pages call `shoal` directly on the server.
 
 ## Commands

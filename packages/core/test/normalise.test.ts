@@ -71,6 +71,13 @@ describe("fundamentals", () => {
     expect(f.financials[0]).toHaveProperty("period");
   });
 
+  it("drops the feed's ±99999.99 placeholder and N/A index", () => {
+    const f = toEquityFundamentals("CSL", { priceEarningsRatio: -99999.99, earningsPerShare: 3.2 });
+    expect(f.peRatio).toBeNull();
+    expect(f.earningsPerShare).toBe(3.2);
+    expect(toEtfFundamentals("VDHG", { trackingIndex: "N/A" }, {}).trackingIndex).toBeNull();
+  });
+
   it("reads MER, NAV and premium/discount for an ETF", () => {
     const f = toEtfFundamentals("VAS", data("vas-etf-header"), data("vas-keystats"));
     expect(f.mer).toBe(0.07);

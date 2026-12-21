@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Prose } from "./Prose";
 import Link from "next/link";
 import { ArrowUp, Check, Loader2, Lock, Square, X } from "lucide-react";
 import type { AskEvent } from "@/app/api/ask/route";
@@ -16,39 +17,6 @@ const SUGGESTIONS = [
   "What has BHP announced lately that moved the price?",
   "How has CSL done over five years versus the ASX 200?",
 ];
-
-/** Bold and bullets only. The system prompt asks for nothing richer, so nothing richer is parsed. */
-function Answer({ text }: { text: string }) {
-  const inline = (s: string) =>
-    s.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-      part.startsWith("**") && part.endsWith("**") ? (
-        <strong key={i} className="font-semibold text-ink">{part.slice(2, -2)}</strong>
-      ) : (
-        <Fragment key={i}>{part}</Fragment>
-      ),
-    );
-  const blocks = text.trim().split(/\n{2,}/);
-  return (
-    <div className="flex flex-col gap-3 text-[14px] leading-[1.65] text-ink-soft">
-      {blocks.map((block, i) => {
-        const lines = block.split("\n");
-        if (lines.every((l) => /^\s*[-•]\s/.test(l))) {
-          return (
-            <ul key={i} className="flex flex-col gap-1.5">
-              {lines.map((l, j) => (
-                <li key={j} className="flex gap-2.5">
-                  <span className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-tide-deep/60" />
-                  <span>{inline(l.replace(/^\s*[-•]\s/, ""))}</span>
-                </li>
-              ))}
-            </ul>
-          );
-        }
-        return <p key={i}>{inline(block)}</p>;
-      })}
-    </div>
-  );
-}
 
 function argsLabel(input: unknown): string {
   if (!input || typeof input !== "object") return "";
@@ -255,7 +223,7 @@ export function Ask({ initialQuestion }: { initialQuestion?: string }) {
               <div key={i} className="card rounded-[20px] p-5">
                 <Trace calls={m.calls} />
                 {m.text ? (
-                  <Answer text={m.text} />
+                  <Prose text={m.text} />
                 ) : m.state === "streaming" ? (
                   <p className="flex items-center gap-2 text-[13px] text-ink-faint">
                     <Loader2 className="size-3.5 animate-spin" /> {m.calls.length ? "Reading the data…" : "Thinking…"}
