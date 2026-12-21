@@ -34,6 +34,10 @@ The MCP server and dashboard need no API key. Only Ask calls Claude, so it needs
 
 The tools are written to be used by a model. Descriptions say when to reach for each one. Errors say what to do next (`"ZZZZ isn't listed on the ASX, or has been delisted."`). Numbers are rounded so the model doesn't spend tokens on fifteen decimal places. Anything that could mislead is flagged: price moves exclude dividends, and BHP reports in USD.
 
+## Overseas shares
+
+Shoal is built around the ASX, but quotes, price history, search and compare also work for overseas shares. Write the code with a market suffix: `AAPL.US`, `NASDAQ:NVDA`, `VOD.L` (London), `7203.T` (Tokyo), and also `.TO`, `.NZ`, `.HK`, `.DE`, `.PA` and `.AS`. Prices come in the market's own currency, with London pence converted to pounds, alongside an AUD figure at the latest exchange rate. Fees, dividends, franking and announcements come from the ASX's own feed, so they're ASX-only, and the tools say so plainly instead of guessing.
+
 ## Reports: research pages written by Claude
 
 Connect Shoal to Claude Code and ask for a write-up, e.g. *"make me a Shoal report on five ASX picks for a beginner"*. Claude researches it with the data tools, then calls `publish_report`. That tool is only in the MCP server, and it saves the analysis to `~/.shoal/reports`. The dashboard shows it at `/reports`: a short answer, a five-year comparison chart, and a section per pick with why it's there, who it suits, what could go wrong, and live price, fees, yield and franking. The writing stays as it was on the day it was written. The numbers refresh every time you open the page. Codes are checked against the ASX before a report is saved.

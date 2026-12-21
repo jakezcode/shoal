@@ -94,9 +94,38 @@ export interface RawAnnouncements {
 export interface RawSearchItem extends RawHeader {
   priceChangeOneWeekPercent?: number;
 }
+export interface RawChartMeta {
+  currency?: string;
+  symbol?: string;
+  exchangeName?: string;
+  fullExchangeName?: string;
+  instrumentType?: string;
+  longName?: string;
+  shortName?: string;
+  regularMarketPrice?: number;
+  chartPreviousClose?: number;
+  previousClose?: number;
+  regularMarketDayHigh?: number;
+  regularMarketDayLow?: number;
+  fiftyTwoWeekHigh?: number;
+  fiftyTwoWeekLow?: number;
+  regularMarketVolume?: number;
+  regularMarketTime?: number;
+  exchangeTimezoneName?: string;
+}
+export interface RawYahooSearch {
+  quotes?: Array<{
+    symbol?: string;
+    shortname?: string;
+    longname?: string;
+    exchange?: string;
+    quoteType?: string;
+  }>;
+}
 export interface RawChart {
   chart?: {
     result?: Array<{
+      meta?: RawChartMeta;
       timestamp?: number[];
       indicators?: { quote?: Array<{ close?: Array<number | null> }> };
     }> | null;
@@ -124,13 +153,153 @@ export function kindOf(securityType: number | undefined): SecurityKind {
 
 const TICKER = /^[A-Z0-9]{3,6}$/;
 
-/** Accepts "cba", "CBA", "CBA.AX" or "ASX:CBA" and returns "CBA". */
+/**
+ * Overseas markets Shoal can price (through Yahoo). The key is the suffix people write: AAPL.US, VOD.L, 7203.T.
+ * Only prices and history come from overseas; fundamentals and announcements are ASX-only.
+ */
+export const MARKETS = {
+  US: { yahoo: "", name: "US" },
+  L: { yahoo: ".L", name: "London" },
+  TO: { yahoo: ".TO", name: "Toronto" },
+  NZ: { yahoo: ".NZ", name: "New Zealand" },
+  HK: { yahoo: ".HK", name: "Hong Kong" },
+  T: { yahoo: ".T", name: "Tokyo" },
+  DE: { yahoo: ".DE", name: "Germany" },
+  PA: { yahoo: ".PA", name: "Paris" },
+  AS: { yahoo: ".AS", name: "Amsterdam" },
+} as const;
+export type MarketCode = keyof typeof MARKETS;
+
+const OVERSEAS = new RegExp(`^([A-Z0-9][A-Z0-9.-]{0,9})\\.(${Object.keys(MARKETS).join("|")})$`);
+
+/**
+ * Accepts "cba", "CBA.AX" or "ASX:CBA" (→ "CBA"), and overseas codes with a market suffix:
+ * "aapl.us", "NASDAQ:AAPL" (→ "AAPL.US"), "VOD.L", "7203.T". US share classes use a dash: "BRK-B.US".
+ */
 export function normaliseTicker(input: string): string {
-  const t = input.trim().toUpperCase().replace(/^ASX:/, "").replace(/\.AX$/, "");
+  let t = input.trim().toUpperCase();
+  const exch = t.match(/^(NASDAQ|NYSE|NYSEARCA|AMEX):(.+)$/);
+  if (exch) t = `${exch[2]}.US`;
+  const o = t.match(OVERSEAS);
+  if (o) {
+    const [, symbol, market] = o;
+    // Yahoo writes US share classes with a dash (BRK-B), so accept BRK.B and store the dash form.
+    return `${market === "US" ? symbol!.replace(/\./g, "-") : symbol}.${market}`;
+  }
+  t = t.replace(/^ASX:/, "").replace(/\.AX$/, "");
   if (!TICKER.test(t)) {
-    throw new ShoalError("INVALID_TICKER", `"${input}" is not an ASX code. Codes are 3–6 letters or digits, like CBA or VAS.`);
+    throw new ShoalError(
+      "INVALID_TICKER",
+      `"${input}" is not a code Shoal knows. ASX codes are 3–6 letters or digits, like CBA or VAS. Overseas shares need a market suffix, like AAPL.US, VOD.L or 7203.T.`,
+    );
   }
   return t;
+}
+
+/** The overseas market of a normalised code, or null for the ASX. */
+export function overseasMarket(ticker: string): MarketCode | null {
+  const m = ticker.match(OVERSEAS);
+  return m ? (m[2] as MarketCode) : null;
+}
+
+/** The symbol Yahoo uses for a normalised Shoal code. */
+export function yahooSymbol(ticker: string): string {
+  if (ticker.startsWith("^")) return ticker;
+  const market = overseasMarket(ticker);
+  if (!market) return `${ticker}.AX`;
+  return ticker.slice(0, -(market.length + 1)) + MARKETS[market].yahoo;
+}
+
+/** Some markets quote in minor units (London in pence). Convert to the major currency so prices compare. */
+const MINOR_UNITS: Record<string, [string, number]> = { GBp: ["GBP", 100], GBX: ["GBP", 100], ZAc: ["ZAR", 100], ILA: ["ILS", 100] };
+export function currencyOf(raw: string | undefined): { currency: string; divisor: number } {
+  const minor = raw ? MINOR_UNITS[raw] : undefined;
+  return minor ? { currency: minor[0], divisor: minor[1] } : { currency: raw?.toUpperCase() || "AUD", divisor: 1 };
+}
+
+const px = (v: number | undefined | null, divisor: number): number | null => {
+  const x = n(v);
+  return x == null ? null : Math.round((x / divisor) * 10000) / 10000;
+};
+
+function yahooKind(t: string | undefined): SecurityKind {
+  if (t === "EQUITY") return "equity";
+  if (t === "ETF") return "etf";
+  return "other";
+}
+
+/** An overseas quote from Yahoo's chart metadata (requested with range=1d, so chartPreviousClose is yesterday's close). */
+export function toOverseasQuote(ticker: string, raw: RawChart, audPerUnit: number | null, fetchedAt: Date): Quote {
+  const meta = raw.chart?.result?.[0]?.meta;
+  if (!meta || typeof meta.regularMarketPrice !== "number") {
+    throw new ShoalError("NOT_FOUND", `No price for ${ticker}. Check the code and market suffix.`);
+  }
+  const { currency, divisor } = currencyOf(meta.currency);
+  const price = px(meta.regularMarketPrice, divisor)!;
+  const prev = px(meta.chartPreviousClose ?? meta.previousClose, divisor);
+  const change = prev != null ? price - prev : 0;
+  return {
+    ticker,
+    name: meta.longName || meta.shortName?.trim() || ticker,
+    kind: yahooKind(meta.instrumentType),
+    sector: null,
+    industry: null,
+    market: meta.fullExchangeName ?? meta.exchangeName ?? MARKETS[overseasMarket(ticker) ?? "US"].name,
+    currency,
+    price,
+    priceAud: audPerUnit != null ? Math.round(price * audPerUnit * 100) / 100 : null,
+    change: Math.round(change * 10000) / 10000,
+    changePercent: prev ? (r((change / prev) * 100) ?? 0) : 0,
+    bid: null,
+    ask: null,
+    previousClose: prev,
+    dayHigh: px(meta.regularMarketDayHigh, divisor),
+    dayLow: px(meta.regularMarketDayLow, divisor),
+    week52High: px(meta.fiftyTwoWeekHigh, divisor),
+    week52Low: px(meta.fiftyTwoWeekLow, divisor),
+    volume: n(meta.regularMarketVolume),
+    averageVolume: null,
+    marketCap: null,
+    listedOn: null,
+    lastTradeAt: meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : null,
+    fetchedAt: fetchedAt.toISOString(),
+  };
+}
+
+/** US exchange codes in Yahoo's search results. Other markets are recognised by their symbol suffix. */
+const YAHOO_US = new Set(["NMS", "NGM", "NCM", "NYQ", "ASE", "PCX", "BTS", "NAS"]);
+
+export function toOverseasSearchResults(raw: RawYahooSearch): SearchResult[] {
+  const out: SearchResult[] = [];
+  for (const q of raw.quotes ?? []) {
+    if (!q.symbol || (q.quoteType !== "EQUITY" && q.quoteType !== "ETF")) continue;
+    let ticker: string | null = null;
+    let market: MarketCode | null = null;
+    if (!q.symbol.includes(".") && q.exchange && YAHOO_US.has(q.exchange)) {
+      ticker = `${q.symbol}.US`;
+      market = "US";
+    } else {
+      for (const [code, m] of Object.entries(MARKETS)) {
+        if (m.yahoo && q.symbol.endsWith(m.yahoo)) {
+          ticker = q.symbol.slice(0, -m.yahoo.length) + "." + code;
+          market = code as MarketCode;
+          break;
+        }
+      }
+    }
+    if (!ticker || !market) continue; // .AX and unsupported markets
+    out.push({
+      ticker,
+      market: MARKETS[market].name,
+      name: q.longname || q.shortname?.trim() || q.symbol,
+      kind: yahooKind(q.quoteType),
+      industry: null,
+      price: null,
+      marketCap: null,
+      weekChangePercent: null,
+    });
+  }
+  return out;
 }
 
 /** The feed shouts names in capitals. Title-case them, keeping short all-caps words (ETF, ASX). */
@@ -177,8 +346,11 @@ export function toQuote(
     kind: kindOf(header.securityType),
     sector: header.sector ?? null,
     industry: header.industryGroup ?? null,
+    market: "ASX",
     currency: "AUD",
-    price: header.priceLast,
+    // The feed sometimes sends float noise (159.39000000000001).
+    price: px(header.priceLast, 1)!,
+    priceAud: px(header.priceLast, 1),
     change: r(header.priceChange) ?? 0,
     changePercent: r(header.priceChangePercent) ?? 0,
     bid: n(header.priceBid),
@@ -192,6 +364,7 @@ export function toQuote(
     averageVolume: stats.avgVolume != null ? Math.round(stats.avgVolume) : null,
     marketCap: n(header.marketCap),
     listedOn: header.dateListed ?? null,
+    lastTradeAt: null,
     fetchedAt: fetchedAt.toISOString(),
   };
 }
@@ -292,6 +465,7 @@ export function toSearchResults(items: RawSearchItem[]): SearchResult[] {
     .filter((i) => i.symbol)
     .map((i) => ({
       ticker: i.symbol!,
+      market: "ASX",
       name: tidyName(i.displayName),
       kind: kindOf(i.securityType),
       industry: i.industryGroup ?? null,
@@ -301,16 +475,22 @@ export function toSearchResults(items: RawSearchItem[]): SearchResult[] {
     }));
 }
 
-const sydneyDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" });
-
 export function toPriceHistory(ticker: string, range: HistoryRange, raw: RawChart): PriceHistory {
   const result = raw.chart?.result?.[0];
   const stamps = result?.timestamp ?? [];
   const closes = result?.indicators?.quote?.[0]?.close ?? [];
+  const { currency, divisor } = currencyOf(result?.meta?.currency);
+  // Date each close in its own market's time zone: a New York close lands on the next Sydney morning.
+  let fmt: Intl.DateTimeFormat;
+  try {
+    fmt = new Intl.DateTimeFormat("en-CA", { timeZone: result?.meta?.exchangeTimezoneName ?? "Australia/Sydney" });
+  } catch {
+    fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" });
+  }
   const points = stamps
-    .map((t, i) => ({ date: sydneyDate.format(new Date(t * 1000)), close: closes[i] }))
+    .map((t, i) => ({ date: fmt.format(new Date(t * 1000)), close: closes[i] }))
     .filter((p): p is { date: string; close: number } => typeof p.close === "number")
-    .map((p) => ({ date: p.date, close: Math.round(p.close * 1000) / 1000 }));
+    .map((p) => ({ date: p.date, close: Math.round((p.close / divisor) * 1000) / 1000 }));
 
   if (points.length < 2) {
     throw new ShoalError("NOT_FOUND", `No price history for ${ticker} over ${range}.`);
@@ -320,6 +500,7 @@ export function toPriceHistory(ticker: string, range: HistoryRange, raw: RawChar
   const closesOnly = points.map((p) => p.close);
   return {
     ticker,
+    currency,
     range,
     points,
     first,

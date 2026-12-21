@@ -3,6 +3,8 @@ export type SecurityKind = "equity" | "etf" | "other";
 
 export interface SearchResult {
   ticker: string;
+  /** "ASX", or the overseas market, e.g. "US", "London". */
+  market: string;
   name: string;
   kind: SecurityKind;
   industry: string | null;
@@ -17,8 +19,13 @@ export interface Quote {
   kind: SecurityKind;
   sector: string | null;
   industry: string | null;
-  currency: "AUD";
+  /** "ASX" or the overseas exchange, e.g. "NasdaqGS", "LSE". */
+  market: string;
+  /** The currency the price is in. AUD on the ASX; overseas, the market's own (pence are converted to pounds). */
+  currency: string;
   price: number;
+  /** The price in Australian dollars at the latest exchange rate. Same as price on the ASX; null if no rate was found. */
+  priceAud: number | null;
   change: number;
   changePercent: number;
   bid: number | null;
@@ -32,6 +39,8 @@ export interface Quote {
   averageVolume: number | null;
   marketCap: number | null;
   listedOn: string | null;
+  /** ISO time of the last trade, for overseas shares (their market may be closed while Sydney is awake). */
+  lastTradeAt: string | null;
   /** ISO time Shoal fetched the quote. The feed is delayed ~20 minutes. */
   fetchedAt: string;
 }
@@ -103,6 +112,7 @@ export interface PricePoint {
 
 export interface PriceHistory {
   ticker: string;
+  currency: string;
   range: HistoryRange;
   points: PricePoint[];
   first: number;

@@ -39,6 +39,7 @@ export default async function ReportPage({ params }: Props) {
     report.picks.map(async (p) => {
       const [quote, fundamentals, history] = await Promise.all([
         shoal.quote(p.ticker).catch(() => null),
+        // ASX-only; overseas picks show price and chart alone.
         shoal.fundamentals(p.ticker).catch(() => null),
         shoal.history(p.ticker, "5y").catch(() => null),
       ]);
@@ -88,7 +89,7 @@ export default async function ReportPage({ params }: Props) {
                   <a href={`#${p.ticker}`} className="flex items-center gap-3 rounded-[14px] px-3 py-2 transition-colors hover:bg-white/50">
                     <i className="size-2.5 shrink-0 rounded-full" style={{ background: SERIES_COLOURS[i % SERIES_COLOURS.length] }} />
                     <span className="w-12 text-[13px] font-semibold">{p.ticker}</span>
-                    <span className="num flex-1 text-[13px]">{money(q?.price)}</span>
+                    <span className="num flex-1 text-[13px]">{money(q?.price, q?.currency)}</span>
                     <Delta value={live[i]?.history?.changePercent ?? null} size="sm" />
                   </a>
                 </li>
@@ -149,7 +150,7 @@ export default async function ReportPage({ params }: Props) {
                 <aside className="border-t border-ink/8 p-5 sm:p-6 lg:border-t-0 lg:border-l">
                   <p className="text-[11.5px] font-medium text-ink-faint">Live price</p>
                   <div className="mt-1 flex items-baseline gap-2">
-                    <span className="num text-[26px] font-semibold tracking-[-0.02em]">{money(q?.price)}</span>
+                    <span className="num text-[26px] font-semibold tracking-[-0.02em]">{money(q?.price, q?.currency)}</span>
                     <Delta value={q?.changePercent ?? null} size="sm" />
                   </div>
                   <Sparkline points={h?.points.map((x) => x.close) ?? []} className="mt-3 h-14 w-full" />

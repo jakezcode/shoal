@@ -81,7 +81,14 @@ export function TickerBadge({ ticker, size = "md" }: { ticker: string; size?: "m
         (size === "lg" ? "h-12 min-w-14 px-2 text-[15px]" : "h-8 min-w-12 px-1.5 text-[11.5px]")
       }
     >
-      {ticker}
+      {ticker.includes(".") ? (
+        <span className="leading-none">
+          {ticker.slice(0, ticker.lastIndexOf("."))}
+          <span className="ml-px text-[0.75em] font-medium text-white/55">{ticker.slice(ticker.lastIndexOf("."))}</span>
+        </span>
+      ) : (
+        ticker
+      )}
     </span>
   );
 }

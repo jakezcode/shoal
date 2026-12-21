@@ -1,4 +1,4 @@
-export type ShoalErrorCode = "INVALID_TICKER" | "NOT_FOUND" | "UPSTREAM";
+export type ShoalErrorCode = "INVALID_TICKER" | "NOT_FOUND" | "NOT_SUPPORTED" | "UPSTREAM";
 
 export class ShoalError extends Error {
   constructor(

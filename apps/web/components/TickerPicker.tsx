@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
+import { CODE } from "@/lib/format";
 
 /** Edits the ?t= list. The page re-renders on the server with the new codes. */
 export function TickerPicker({ tickers }: { tickers: string[] }) {
@@ -13,7 +14,7 @@ export function TickerPicker({ tickers }: { tickers: string[] }) {
   function add() {
     const t = draft.trim().toUpperCase();
     setDraft("");
-    if (/^[A-Z0-9]{3,6}$/.test(t) && !tickers.includes(t) && tickers.length < 5) set([...tickers, t]);
+    if (CODE.test(t) && !tickers.includes(t) && tickers.length < 5) set([...tickers, t]);
   }
 
   return (
@@ -43,8 +44,8 @@ export function TickerPicker({ tickers }: { tickers: string[] }) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Add code"
-            maxLength={6}
-            className="w-20 bg-transparent text-[13px] font-semibold text-white uppercase outline-none placeholder:font-normal placeholder:text-mist-faint placeholder:normal-case"
+            maxLength={13}
+            className="w-24 bg-transparent text-[13px] font-semibold text-white uppercase outline-none placeholder:font-normal placeholder:text-mist-faint placeholder:normal-case"
           />
           <button type="submit" aria-label="Add" className="grid size-7 place-items-center rounded-full text-mist-soft hover:bg-white/15 hover:text-white">
             <Plus className="size-3.5" />

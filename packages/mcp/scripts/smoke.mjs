@@ -16,6 +16,10 @@ const calls = [
   ["get_announcements", { ticker: "BHP", count: 2 }],
   ["get_price_history", { ticker: "CSL", range: "1mo" }],
   ["compare_securities", { tickers: ["VAS", "A200"] }],
+  ["get_quote", { ticker: "AAPL.US" }],
+  ["get_price_history", { ticker: "VOD.L", range: "1mo" }],
+  ["compare_securities", { tickers: ["IVV", "AAPL.US"] }],
+  ["get_fundamentals", { ticker: "AAPL.US" }],
   ["get_quote", { ticker: "ZZZZ" }],
   ["get_quote", { ticker: "not a code" }],
 ];
@@ -25,7 +29,7 @@ for (const [name, args] of calls) {
   const t = Date.now();
   const res = await client.callTool({ name, arguments: args });
   const text = res.content[0]?.text ?? "";
-  const expectError = args.ticker === "ZZZZ" || args.ticker === "not a code";
+  const expectError = args.ticker === "ZZZZ" || args.ticker === "not a code" || (name === "get_fundamentals" && args.ticker === "AAPL.US");
   const ok = expectError ? res.isError === true : !res.isError;
   if (!ok) failed++;
   console.log(`${ok ? "ok  " : "FAIL"} ${name} ${JSON.stringify(args)} ${Date.now() - t}ms → ${text.replace(/\s+/g, " ").slice(0, 110)}`);

@@ -133,7 +133,7 @@ function SearchBox() {
       {showList && (
         <div id="search-results" role="listbox" className="card absolute top-12 left-0 w-full overflow-hidden rounded-[18px] p-1.5 !bg-white/92 backdrop-blur-xl">
           {results.length === 0 ? (
-            <p className="px-3 py-3 text-[13px] text-ink-faint">{loading ? "Searching…" : "No matches on the ASX."}</p>
+            <p className="px-3 py-3 text-[13px] text-ink-faint">{loading ? "Searching…" : "No matches."}</p>
           ) : (
             results.map((r, i) => (
               <button
@@ -145,11 +145,14 @@ function SearchBox() {
                 onMouseEnter={() => setActive(i)}
                 className={"flex w-full items-center gap-3 rounded-[12px] px-2.5 py-2 text-left " + (i === active ? "bg-ink/6" : "")}
               >
-                <span className="grid h-7 w-12 shrink-0 place-items-center rounded-[8px] bg-ink text-[11px] font-semibold tracking-wide text-white">{r.ticker}</span>
+                <span className="grid h-7 min-w-12 shrink-0 place-items-center rounded-[8px] bg-ink px-1.5 text-[11px] font-semibold tracking-wide text-white">
+                  {r.market === "ASX" ? r.ticker : r.ticker.slice(0, r.ticker.lastIndexOf("."))}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-ink">{r.name}</span>
                   <span className="block truncate text-[11.5px] text-ink-faint">
-                    {r.kind === "etf" ? "ETF" : (r.industry ?? "Listed security")}
+                    {r.market !== "ASX" && <span className="font-medium text-tide-deep">{r.market} · </span>}
+                    {r.kind === "etf" ? "ETF" : (r.industry ?? (r.market === "ASX" ? "Listed security" : "Shares"))}
                     {r.marketCap ? ` · ${compact(r.marketCap, "$")}` : ""}
                   </span>
                 </span>

@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { HistoryRange, PriceHistory } from "@shoal/core";
 import { callTool } from "@/lib/call-tool";
-import { price, pct } from "@/lib/format";
+import { currencySymbol, price, pct } from "@/lib/format";
 
 const RANGES: HistoryRange[] = ["1mo", "3mo", "6mo", "1y", "5y"];
 const RANGE_LABEL: Record<HistoryRange, string> = { "1mo": "1M", "3mo": "3M", "6mo": "6M", "1y": "1Y", "5y": "5Y" };
@@ -101,7 +101,7 @@ export function PriceChart({
           <p className="num mt-0.5 text-[12px] text-ink-faint">
             {hp ? (
               <>
-                {fmtDate(hp.date, true)} · <span className="font-semibold text-ink">${price(hp.close)}</span>
+                {fmtDate(hp.date, true)} · <span className="font-semibold text-ink">{currencySymbol(data!.currency)}{price(hp.close)}</span>
               </>
             ) : data ? (
               <>
@@ -137,7 +137,7 @@ export function PriceChart({
             onPointerMove={onMove}
             onPointerLeave={() => setHover(null)}
             role="img"
-            aria-label={`${ticker} price over ${RANGE_LABEL[range]}: from $${price(data!.first)} to $${price(data!.last)}`}
+            aria-label={`${ticker} price over ${RANGE_LABEL[range]}: from ${currencySymbol(data!.currency)}${price(data!.first)} to ${currencySymbol(data!.currency)}${price(data!.last)}`}
           >
             <defs>
               <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">

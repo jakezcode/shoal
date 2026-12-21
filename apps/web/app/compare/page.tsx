@@ -4,6 +4,7 @@ import { TerminalSquare } from "lucide-react";
 import { ShoalError, type Fundamentals, type Quote } from "@shoal/core";
 import { shoal } from "@/lib/shoal";
 import { compact, money, pct } from "@/lib/format";
+import { normaliseTicker } from "@shoal/core";
 import { Card, CardTitle, Delta, PageHeader } from "@/components/ui";
 import { CompareChart, SERIES_COLOURS, type Series } from "@/components/CompareChart";
 import { TickerPicker } from "@/components/TickerPicker";
@@ -11,13 +12,20 @@ import { TickerPicker } from "@/components/TickerPicker";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Compare" };
 
-type Row = { quote: Quote; fundamentals: Fundamentals; oneYearChangePercent: number | null };
+type Row = { quote: Quote; fundamentals: Fundamentals | null; oneYearChangePercent: number | null };
 
 const DEFAULT = ["VAS", "A200", "IOZ"];
 
 function parse(t: string | string[] | undefined): string[] {
   const raw = (Array.isArray(t) ? t.join(",") : (t ?? "")).toUpperCase();
-  const list = [...new Set(raw.split(/[,\s]+/).filter((x) => /^[A-Z0-9]{3,6}$/.test(x)))].slice(0, 5);
+  const valid = (x: string) => {
+    try {
+      return normaliseTicker(x);
+    } catch {
+      return null;
+    }
+  };
+  const list = [...new Set(raw.split(/[,\s]+/).map(valid).filter((x): x is string => x !== null))].slice(0, 5);
   return list.length >= 2 ? list : DEFAULT;
 }
 
@@ -42,37 +50,38 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     )
   ).filter((s): s is Series => s !== null);
 
-  const allEtf = rows.length > 0 && rows.every((r) => r.fundamentals.kind === "etf");
+  const allEtf = rows.length > 0 && rows.every((r) => r.fundamentals?.kind === "etf");
 
   const metrics: Array<{ label: string; get: (r: Row) => React.ReactNode; best?: (rows: Row[]) => number | null }> = [
-    { label: "Price", get: (r) => money(r.quote.price) },
+    { label: "Price", get: (r) => money(r.quote.price, r.quote.currency) },
+    ...(rows.some((r) => r.quote.currency !== "AUD") ? [{ label: "Price in AUD", get: (r: Row) => money(r.quote.priceAud) }] : []),
     { label: "Today", get: (r) => <Delta value={r.quote.changePercent} size="sm" /> },
     { label: "1-year move (price only)", get: (r) => pct(r.oneYearChangePercent, 1), best: bestBy((r) => r.oneYearChangePercent, "max") },
     allEtf
-      ? { label: "Fee (MER)", get: (r) => (r.fundamentals.kind === "etf" && r.fundamentals.mer != null ? `${r.fundamentals.mer.toFixed(2)}%` : "—"), best: bestBy((r) => (r.fundamentals.kind === "etf" ? r.fundamentals.mer : null), "min") }
-      : { label: "P/E", get: (r) => (r.fundamentals.kind === "equity" && r.fundamentals.peRatio != null ? `${r.fundamentals.peRatio.toFixed(1)}×` : "—") },
+      ? { label: "Fee (MER)", get: (r) => (r.fundamentals?.kind === "etf" && r.fundamentals.mer != null ? `${r.fundamentals.mer.toFixed(2)}%` : "—"), best: bestBy((r) => (r.fundamentals?.kind === "etf" ? r.fundamentals.mer : null), "min") }
+      : { label: "P/E", get: (r) => (r.fundamentals?.kind === "equity" && r.fundamentals.peRatio != null ? `${r.fundamentals.peRatio.toFixed(1)}×` : "—") },
     {
       label: "Yield",
-      get: (r) => pct(r.fundamentals.kind === "etf" ? r.fundamentals.distributionYieldPercent : r.fundamentals.dividendYieldPercent, 2, false),
-      best: bestBy((r) => (r.fundamentals.kind === "etf" ? r.fundamentals.distributionYieldPercent : r.fundamentals.dividendYieldPercent), "max"),
+      get: (r) => pct(r.fundamentals?.kind === "etf" ? r.fundamentals.distributionYieldPercent : r.fundamentals?.dividendYieldPercent, 2, false),
+      best: bestBy((r) => (r.fundamentals?.kind === "etf" ? r.fundamentals.distributionYieldPercent : r.fundamentals?.dividendYieldPercent ?? null), "max"),
     },
     {
       label: "Franking",
       get: (r) => {
-        const d = r.fundamentals.kind === "etf" ? r.fundamentals.lastDistribution : r.fundamentals.lastDividend;
+        const d = r.fundamentals?.kind === "etf" ? r.fundamentals.lastDistribution : r.fundamentals?.lastDividend;
         return d?.frankingPercent != null ? `${Math.round(d.frankingPercent)}%` : "—";
       },
     },
     {
       label: allEtf ? "Fund size" : "Market cap",
-      get: (r) => compact(r.fundamentals.kind === "etf" ? r.fundamentals.netAssets : r.quote.marketCap, "$"),
+      get: (r) => compact(r.fundamentals?.kind === "etf" ? r.fundamentals.netAssets : r.quote.marketCap, "$"),
     },
-    ...(allEtf ? [{ label: "Tracks", get: (r: Row) => (r.fundamentals.kind === "etf" ? r.fundamentals.trackingIndex ?? "—" : "—") }] : []),
+    ...(allEtf ? [{ label: "Tracks", get: (r: Row) => (r.fundamentals?.kind === "etf" ? r.fundamentals.trackingIndex ?? "—" : "—") }] : []),
   ];
 
   return (
     <>
-      <PageHeader title="Compare" subtitle="Up to five ASX codes side by side. Every line starts at 100 a year ago.">
+      <PageHeader title="Compare" subtitle="Up to five codes side by side, ASX or overseas (AAPL.US, VOD.L). Every line starts at 100 a year ago.">
         <Link href={`/playground?tool=compare_securities&tickers=${tickers.join(",")}`} className="btn btn-ink">
           <TerminalSquare className="size-4" /> Same call in playground
         </Link>

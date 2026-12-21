@@ -8,9 +8,19 @@ export function price(v: number | null | undefined): string {
   return (Math.abs(v) < 1 ? aud3 : aud2).format(v);
 }
 
-export function money(v: number | null | undefined): string {
-  return v == null ? "—" : `$${price(v)}`;
+const SYMBOLS: Record<string, string> = { AUD: "$", USD: "US$", GBP: "£", EUR: "€", JPY: "¥", CAD: "C$", NZD: "NZ$", HKD: "HK$" };
+
+/** The prefix for a currency: "$" for AUD (the home currency), "US$", "£" and so on overseas. */
+export function currencySymbol(currency = "AUD"): string {
+  return SYMBOLS[currency] ?? `${currency} `;
 }
+
+export function money(v: number | null | undefined, currency = "AUD"): string {
+  return v == null ? "—" : `${currencySymbol(currency)}${price(v)}`;
+}
+
+/** ASX codes (CBA) and overseas codes with a market suffix (AAPL.US, VOD.L). Mirrors core's normaliseTicker. */
+export const CODE = /^(?:[A-Z0-9]{3,6}|[A-Z0-9][A-Z0-9.-]{0,9}\.(?:US|L|TO|NZ|HK|T|DE|PA|AS))$/;
 
 export function compact(v: number | null | undefined, prefix = ""): string {
   if (v == null) return "—";

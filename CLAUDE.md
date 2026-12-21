@@ -17,6 +17,7 @@ An MCP server for live ASX data, plus a Next.js dashboard that calls the same to
 - `asx.api.markitdigital.com/asx-research/1.0`: the feed behind asx.com.au. Wrapped in `{ data }`. An unknown code returns 400. `securityType` 1 = shares, 7 = ETF.
 - Yahoo `v8/finance/chart` for price history: needs a browser-like user agent. `^AXJO` is the ASX 200.
 - No ETF holdings in either feed. Don't fake them.
+- Overseas codes carry a market suffix (`AAPL.US`, `VOD.L`). See `MARKETS` in `normalise.ts`. They get quotes, history and search from Yahoo, with `priceAud` converted via `XXXAUD=X`. Fundamentals and announcements throw `NOT_SUPPORTED` for them. Never substitute data from somewhere else.
 
 ## Conventions
 - Errors an agent might hit are `ShoalError` with a plain-English message saying what to do next.

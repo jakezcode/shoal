@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { ExternalLink, GitCompareArrows, TerminalSquare } from "lucide-react";
 import { ShoalError, type EquityFundamentals, type EtfFundamentals, type Fundamentals } from "@shoal/core";
 import { shoal } from "@/lib/shoal";
-import { compact, dateTime, money, pct, price, shortDate } from "@/lib/format";
+import { compact, currencySymbol, dateTime, money, pct, price, shortDate } from "@/lib/format";
 import { Card, CardTitle, Delta, RangeBar, Ring, Stat, TickerBadge } from "@/components/ui";
 import { PriceChart } from "@/components/PriceChart";
 
@@ -24,15 +24,18 @@ export default async function SecurityPage({ params }: Props) {
     throw err;
   });
   const t = quote.ticker;
+  const overseas = quote.market !== "ASX";
+  const cur = quote.currency;
+  // Fundamentals and announcements are ASX-only, so overseas pages skip those calls.
   const [fundamentals, history, news] = await Promise.all([
-    shoal.fundamentals(t).catch(() => null),
+    overseas ? null : shoal.fundamentals(t).catch(() => null),
     shoal.history(t, "1y").catch(() => null),
-    shoal.announcements(t, { count: 8 }).catch(() => null),
+    overseas ? null : shoal.announcements(t, { count: 8 }).catch(() => null),
   ]);
 
   const etf = fundamentals?.kind === "etf" ? fundamentals : null;
   const eq = fundamentals?.kind === "equity" ? fundamentals : null;
-  const compareWith = etf ? ["VAS", "A200", "IOZ"] : ["CBA", "NAB", "BHP"];
+  const compareWith = overseas ? ["IVV", "VGS"] : etf ? ["VAS", "A200", "IOZ"] : ["CBA", "NAB", "BHP"];
   const peers = [t, ...compareWith.filter((x) => x !== t)].slice(0, 3).join(",");
 
   return (
@@ -43,7 +46,11 @@ export default async function SecurityPage({ params }: Props) {
           <div className="min-w-0">
             <h1 className="truncate text-[24px] font-semibold tracking-[-0.02em] text-white sm:text-[28px]">{quote.name}</h1>
             <p className="mt-0.5 truncate text-[13px] text-mist-soft">
-              {etf ? `ETF · tracks ${etf.trackingIndex ?? "an index"}` : [...new Set([quote.sector, quote.industry].filter(Boolean))].join(" · ") || "ASX-listed"}
+              {overseas
+                ? `${quote.kind === "etf" ? "ETF" : "Shares"} · ${quote.market} · priced in ${cur}`
+                : etf
+                  ? `ETF · tracks ${etf.trackingIndex ?? "an index"}`
+                  : [...new Set([quote.sector, quote.industry].filter(Boolean))].join(" · ") || "ASX-listed"}
               {quote.listedOn && ` · listed ${new Date(quote.listedOn).getFullYear()}`}
             </p>
           </div>
@@ -61,43 +68,49 @@ export default async function SecurityPage({ params }: Props) {
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <Card i={1} className="!p-4">
           <p className="text-[11.5px] font-medium text-ink-faint">Last price</p>
-          <p className="num mt-1.5 text-[30px] font-semibold leading-none tracking-[-0.03em]">{money(quote.price)}</p>
+          <p className="num mt-1.5 text-[30px] font-semibold leading-none tracking-[-0.03em]">{money(quote.price, cur)}</p>
           <div className="mt-2 flex items-center gap-2 text-[11.5px] text-ink-faint">
             <Delta value={quote.changePercent} size="sm" />
             <span className="num">
-              {quote.change >= 0 ? "+" : "−"}${Math.abs(quote.change).toFixed(2)} · {dateTime(quote.fetchedAt)}
+              {quote.change >= 0 ? "+" : "−"}
+              {currencySymbol(cur)}
+              {Math.abs(quote.change).toFixed(2)} · {overseas && quote.lastTradeAt ? `last trade ${dateTime(quote.lastTradeAt)}` : dateTime(quote.fetchedAt)}
             </span>
           </div>
         </Card>
         <Card i={2} className="!p-4">
           <div className="flex justify-between text-[11.5px] font-medium text-ink-faint">
             <span>Day range</span>
-            <span className="num">bid {price(quote.bid)} · ask {price(quote.ask)}</span>
+            {!overseas && <span className="num">bid {price(quote.bid)} · ask {price(quote.ask)}</span>}
           </div>
           <RangeBar low={quote.dayLow} high={quote.dayHigh} value={quote.price} />
           <div className="num mt-2 flex justify-between text-[12px] font-semibold">
-            <span>{money(quote.dayLow)}</span>
-            <span>{money(quote.dayHigh)}</span>
+            <span>{money(quote.dayLow, cur)}</span>
+            <span>{money(quote.dayHigh, cur)}</span>
           </div>
         </Card>
         <Card i={3} className="!p-4">
           <p className="text-[11.5px] font-medium text-ink-faint">52-week range</p>
           <RangeBar low={quote.week52Low} high={quote.week52High} value={quote.price} />
           <div className="num mt-2 flex justify-between text-[12px] font-semibold">
-            <span>{money(quote.week52Low)}</span>
-            <span>{money(quote.week52High)}</span>
+            <span>{money(quote.week52Low, cur)}</span>
+            <span>{money(quote.week52High, cur)}</span>
           </div>
         </Card>
         <Card i={4} className="!p-4">
           <div className="grid grid-cols-2 gap-3">
-            <Stat label="Market cap" value={compact(quote.marketCap, "$")} />
+            {overseas ? (
+              <Stat label="In Australian dollars" value={money(quote.priceAud)} note="at today's rate" />
+            ) : (
+              <Stat label="Market cap" value={compact(quote.marketCap, "$")} />
+            )}
             <Stat
               label="Volume"
               value={compact(quote.volume)}
               note={quote.averageVolume ? `avg ${compact(quote.averageVolume)}` : undefined}
             />
           </div>
-          <p className="mt-3 text-[11px] text-ink-faint">Volume is today so far.</p>
+          <p className="mt-3 text-[11px] text-ink-faint">{overseas ? "Volume is the latest session." : "Volume is today so far."}</p>
         </Card>
       </div>
 
@@ -105,7 +118,23 @@ export default async function SecurityPage({ params }: Props) {
         <Card i={5}>
           <PriceChart ticker={t} initial={history} />
         </Card>
-        <Card i={6}>{fundamentals ? <FundamentalsPanel f={fundamentals} /> : <p className="text-[13px] text-ink-faint">No fundamentals for this security.</p>}</Card>
+        <Card i={6}>
+          {fundamentals ? (
+            <FundamentalsPanel f={fundamentals} />
+          ) : overseas ? (
+            <>
+              <CardTitle title="Overseas share" />
+              <p className="text-[13px] leading-relaxed text-ink-soft">
+                Shoal has live prices and charts for overseas shares. Fees, dividends, franking and announcements come from the ASX&apos;s own data, so they&apos;re ASX-only.
+              </p>
+              <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
+                Prices are in {cur}. Change over a period moves with the exchange rate too, once you count it in Australian dollars.
+              </p>
+            </>
+          ) : (
+            <p className="text-[13px] text-ink-faint">No fundamentals for this security.</p>
+          )}
+        </Card>
       </div>
 
       <div className={"mt-3 grid gap-3 " + ((eq && eq.financials.length > 0) || etf ? "xl:grid-cols-[320px_minmax(0,1fr)]" : "")}>
@@ -118,6 +147,7 @@ export default async function SecurityPage({ params }: Props) {
             <EtfRisk f={etf} />
           </Card>
         ) : null}
+        {!overseas && (
         <Card i={8} className="!pb-3">
           <CardTitle title="Announcements" hint="Newest first. Price-sensitive ones are marked.">
             {news && (
@@ -150,6 +180,7 @@ export default async function SecurityPage({ params }: Props) {
             <p className="text-[13px] text-ink-faint">No recent announcements.</p>
           )}
         </Card>
+        )}
       </div>
     </>
   );
