@@ -62,7 +62,7 @@ For Claude Desktop, add this to its config file (Settings → Developer → Edit
 npm run dev     # http://localhost:3210
 ```
 
-To switch on Ask locally, put `ANTHROPIC_API_KEY=...` in `apps/web/.env.local`. Ask uses Claude Opus 5.5 at low effort. Set `SHOAL_ASK_MODEL=claude-haiku-5-5` for a much cheaper demo. Each question is capped at six rounds of tool calls, and each visitor at 12 questions an hour (`SHOAL_ASK_PER_HOUR`, `SHOAL_ASK_PER_DAY`). On a public deploy, also set a monthly spend limit in the Claude Console.
+Ask is private: it only answers requests that carry the passcode in `SHOAL_ASK_PASSCODE`, and with no passcode set it's off for everyone. To switch it on locally, put `ANTHROPIC_API_KEY=...` and `SHOAL_ASK_PASSCODE=...` in `apps/web/.env.local`. Ask uses Claude Opus 5.5 at low effort. Set `SHOAL_ASK_MODEL=claude-haiku-5-5` for a much cheaper demo. Each question is capped at six rounds of tool calls, and each visitor at 12 questions an hour (`SHOAL_ASK_PER_HOUR`, `SHOAL_ASK_PER_DAY`). On a public deploy, also set a monthly spend limit in the Claude Console.
 
 | | |
 | --- | --- |

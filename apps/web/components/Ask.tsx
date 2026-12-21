@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, Check, Loader2, Square, X } from "lucide-react";
+import { ArrowUp, Check, Loader2, Lock, Square, X } from "lucide-react";
 import type { AskEvent } from "@/app/api/ask/route";
 
 type Call = { id: string; name: string; input: unknown; ok?: boolean; ms?: number; summary?: string };
@@ -101,19 +101,23 @@ export function Ask({ initialQuestion }: { initialQuestion?: string }) {
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const asked = useRef(false);
+  // The passcode lives only in this browser. The server checks it on every question.
+  const [passcode, setPasscode] = useState<string | null>(null);
+  const [lockError, setLockError] = useState<string | null>(null);
+  useEffect(() => setPasscode(localStorage.getItem("shoal-ask-passcode")), []);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [msgs]);
 
-  // A link like /ask?q=... asks straight away, once.
+  // A link like /ask?q=... asks straight away, once unlocked.
   useEffect(() => {
-    if (initialQuestion && !asked.current) {
+    if (initialQuestion && passcode && !asked.current) {
       asked.current = true;
       void ask(initialQuestion);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialQuestion]);
+  }, [initialQuestion, passcode]);
 
   function patchLast(fn: (m: Extract<Msg, { role: "assistant" }>) => Extract<Msg, { role: "assistant" }>) {
     setMsgs((all) => {
@@ -138,12 +142,20 @@ export function Ask({ initialQuestion }: { initialQuestion?: string }) {
     try {
       const res = await fetch("/api/ask", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-shoal-passcode": passcode ?? "" },
         body: JSON.stringify({ question: q, history }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        const body = (await res.json().catch(() => ({}))) as { error?: string; locked?: boolean };
+        if (body.locked) {
+          // Wrong or missing passcode: drop this exchange and go back to the lock screen.
+          localStorage.removeItem("shoal-ask-passcode");
+          setPasscode(null);
+          setLockError(body.error ?? "Locked.");
+          setMsgs((all) => all.slice(0, -2));
+          return;
+        }
         patchLast((m) => ({ ...m, state: "error", error: body.error ?? `The server answered ${res.status}.` }));
         return;
       }
@@ -180,6 +192,41 @@ export function Ask({ initialQuestion }: { initialQuestion?: string }) {
   }
 
   const empty = msgs.length === 0;
+
+  if (!passcode) {
+    return (
+      <form
+        className="card rise mx-auto w-full max-w-md rounded-[20px] p-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = String(new FormData(e.currentTarget).get("code") ?? "").trim();
+          if (!v) return;
+          localStorage.setItem("shoal-ask-passcode", v);
+          setLockError(null);
+          setPasscode(v);
+        }}
+      >
+        <span className="grid size-10 place-items-center rounded-[12px] bg-ink text-white">
+          <Lock className="size-4.5" />
+        </span>
+        <p className="mt-4 text-[15px] font-semibold">Ask is private for now</p>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-ink-faint">
+          Asking calls Claude, which costs money per question, so it&apos;s behind a passcode. Everything else in Shoal is open.
+        </p>
+        <div className="mt-4 flex gap-2">
+          <input
+            name="code"
+            type="password"
+            autoComplete="current-password"
+            placeholder="Passcode"
+            className="well h-10 min-w-0 flex-1 rounded-[12px] px-3 text-[14px] text-ink outline-none focus:border-tide-deep/50 focus:bg-white/60"
+          />
+          <button type="submit" className="btn btn-ink h-10">Unlock</button>
+        </div>
+        {lockError && <p className="mt-2 text-[12px] text-down">{lockError}</p>}
+      </form>
+    );
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">

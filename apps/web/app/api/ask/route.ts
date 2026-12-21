@@ -3,6 +3,7 @@ import { marketStatus, runTool, ShoalError, toolCatalogue, toolNames, type ToolN
 import { ZodError } from "zod";
 import { shoal } from "@/lib/shoal";
 import { askLimiter } from "@/lib/rate-limit";
+import { checkAskPasscode } from "@/lib/ask-auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -57,6 +58,9 @@ function summarise(result: unknown): string {
 }
 
 export async function POST(req: Request) {
+  const auth = checkAskPasscode(req);
+  if (!auth.ok) return Response.json({ error: auth.error, locked: true }, { status: auth.status });
+
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const limit = askLimiter.take(ip);
   if (!limit.ok) {
