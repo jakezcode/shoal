@@ -5,7 +5,7 @@ An MCP server for live ASX data, plus a Next.js dashboard that calls the same to
 ## Layout
 - `packages/core`: the data client (`Shoal`), pure normalisers, and the tool catalogue (`tools.ts`). **All tool definitions live here.** The MCP server and the web API both read this list. Never define a tool in only one of them.
 - `packages/mcp`: stdio MCP server, a thin loop over the catalogue.
-- `apps/web`: Next.js 16 app router. `/api/tools/[name]` runs any tool over HTTP. The pages call `shoal` directly on the server.
+- `apps/web`: Next.js 16 app router. `/api/tools/[name]` runs any tool over HTTP. `/api/ask` is a streaming manual tool-use loop (Anthropic SDK, beta messages for server-side fallbacks) that streams NDJSON events to `components/Ask.tsx`. It sends earlier turns back as plain text only. The pages call `shoal` directly on the server.
 
 ## Commands
 - `npm test`: core unit tests against recorded fixtures in `packages/core/test/fixtures` (no network).

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Plug, TerminalSquare } from "lucide-react";
+import { ArrowRight, Plug, Sparkles, TerminalSquare } from "lucide-react";
 import type { PriceHistory, Quote } from "@shoal/core";
 import { shoal, WATCHLIST } from "@/lib/shoal";
 import { compact, greeting, money, sydneyToday } from "@/lib/format";
@@ -80,11 +80,17 @@ export default async function Overview() {
             </Link>
           ) : null,
         )}
-        <Card i={4} className="!p-4">
-          <p className="text-[11.5px] font-medium text-ink-faint">Six MCP tools</p>
-          <p className="num mt-2 text-[26px] font-semibold tracking-[-0.02em]">0 keys</p>
-          <p className="mt-1 text-[11.5px] text-ink-faint">Install once, ask Claude anything about the ASX.</p>
-        </Card>
+        <Link href="/ask" className="card rise flex flex-col rounded-[20px] p-4" style={{ "--i": 4 } as React.CSSProperties}>
+          <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-faint">
+            <Sparkles className="size-3.5 text-tide-deep" /> Ask Shoal
+          </p>
+          <p className="mt-2 text-[15px] leading-snug font-semibold tracking-[-0.01em]">
+            &ldquo;Which big bank has the best franked yield?&rdquo;
+          </p>
+          <p className="mt-auto flex items-center gap-1 pt-2 text-[11.5px] text-ink-faint">
+            Claude answers from live data <ArrowRight className="size-3" />
+          </p>
+        </Link>
       </div>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">

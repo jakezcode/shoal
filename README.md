@@ -17,8 +17,9 @@ Shoal is two things built on one core:
 
 - **An MCP server** with six read-only tools. Install it once and Claude Code, Claude Desktop or any MCP client can query the ASX.
 - **A dashboard** that runs the same tools: a market overview, a page for each security, side-by-side comparison, and a playground that shows the raw MCP request and response.
+- **Ask Shoal**, a chat inside the dashboard. Claude answers questions in plain English using the same six tools, and shows each call as it makes it. Click any call to replay it in the playground.
 
-No API key, no account. Data is delayed about 20 minutes.
+The MCP server and dashboard need no API key. Only Ask calls Claude, so it needs `ANTHROPIC_API_KEY` on the server. Data is delayed about 20 minutes.
 
 ## The tools
 
@@ -61,6 +62,8 @@ For Claude Desktop, add this to its config file (Settings → Developer → Edit
 npm run dev     # http://localhost:3210
 ```
 
+To switch on Ask locally, put `ANTHROPIC_API_KEY=...` in `apps/web/.env.local`. Ask uses Claude Opus 5.5 at low effort. Set `SHOAL_ASK_MODEL=claude-haiku-5-5` for a much cheaper demo. Each question is capped at six rounds of tool calls, and each visitor at 12 questions an hour (`SHOAL_ASK_PER_HOUR`, `SHOAL_ASK_PER_DAY`). On a public deploy, also set a monthly spend limit in the Claude Console.
+
 | | |
 | --- | --- |
 | ![Security page](docs/security.png) | ![Playground](docs/playground.png) |
@@ -70,7 +73,8 @@ npm run dev     # http://localhost:3210
 ```
 packages/core   Data client, normalisers and the tool catalogue  ← tools are defined once, here
 packages/mcp    stdio MCP server: a loop over the catalogue
-apps/web        Next.js 16 dashboard; /api/tools/[name] runs any tool over HTTP
+apps/web        Next.js 16 dashboard; /api/tools/[name] runs any tool over HTTP,
+                /api/ask runs a streaming Claude tool-use loop over the same catalogue
 ```
 
 The MCP server and the website read **the same tool list**, so what you run in the playground is exactly what an agent gets back. The core client caches each upstream request for 30 seconds and stores the promise. Twelve parallel lookups for CBA make one request per endpoint, not twelve.
