@@ -1,0 +1,97 @@
+<div align="center">
+
+# Shoal
+
+**Live ASX market data for AI agents.**
+An MCP server that lets Claude look up Australian stocks and ETFs, plus a dashboard where you can try every tool yourself.
+
+![Shoal dashboard](docs/overview.png)
+
+</div>
+
+## What it does
+
+Ask Claude *"Is A200 or VAS cheaper to hold?"* and it usually guesses from training data that's months old. With Shoal connected, it looks the answer up: today's price, the fund's fee, its franking, its one-year move.
+
+Shoal is two things built on one core:
+
+- **An MCP server** with six read-only tools. Install it once and Claude Code, Claude Desktop or any MCP client can query the ASX.
+- **A dashboard** that runs the same tools: a market overview, a page for each security, side-by-side comparison, and a playground that shows the raw MCP request and response.
+
+No API key, no account. Data is delayed about 20 minutes.
+
+## The tools
+
+| Tool | What it returns |
+| --- | --- |
+| `search_securities` | Companies and ETFs matching a name or partial code |
+| `get_quote` | Price, daily change, bid/ask, day and 52-week range, volume, market cap |
+| `get_fundamentals` | Companies: P/E, EPS, yield, last dividend with franking, 4 years of revenue and profit. ETFs: MER, fund size, NAV, premium/discount, distribution yield |
+| `get_announcements` | Recent ASX announcements, with a price-sensitive filter |
+| `get_price_history` | Daily closes over 1M–5Y with the range's high, low and move |
+| `compare_securities` | 2–5 codes side by side |
+
+The tools are written to be used by a model. Descriptions say when to reach for each one. Errors say what to do next (`"ZZZZ isn't listed on the ASX, or has been delisted."`). Numbers are rounded so the model doesn't spend tokens on fifteen decimal places. Anything that could mislead is flagged: price moves exclude dividends, and BHP reports in USD.
+
+## Connect it to Claude
+
+```bash
+git clone https://github.com/jakezcode/shoal.git
+cd shoal
+npm install
+npm run build -w @shoal/core -w shoal-mcp
+
+# Claude Code
+claude mcp add shoal -- node "$(pwd)/packages/mcp/dist/index.js"
+```
+
+For Claude Desktop, add this to its config file (Settings → Developer → Edit config):
+
+```json
+{
+  "mcpServers": {
+    "shoal": { "command": "node", "args": ["/absolute/path/to/shoal/packages/mcp/dist/index.js"] }
+  }
+}
+```
+
+## Run the dashboard
+
+```bash
+npm run dev     # http://localhost:3210
+```
+
+| | |
+| --- | --- |
+| ![Security page](docs/security.png) | ![Playground](docs/playground.png) |
+
+## How it's built
+
+```
+packages/core   Data client, normalisers and the tool catalogue  ← tools are defined once, here
+packages/mcp    stdio MCP server: a loop over the catalogue
+apps/web        Next.js 16 dashboard; /api/tools/[name] runs any tool over HTTP
+```
+
+The MCP server and the website read **the same tool list**, so what you run in the playground is exactly what an agent gets back. The core client caches each upstream request for 30 seconds and stores the promise. Twelve parallel lookups for CBA make one request per endpoint, not twelve.
+
+The interface follows one reference, a frosted-glass admin dashboard: dark glass for the chrome, a lighter pane for content, and near-white cards on a moving teal background. The charts are hand-written SVG drawn at real pixel width, so the text stays sharp. Motion is CSS only and kept short. ⌘K search opens with no animation at all, because something you use constantly shouldn't make you wait.
+
+## Testing
+
+```bash
+npm test        # 27 unit tests on recorded API responses: no network, runs in CI
+npm run smoke   # starts the real MCP server and calls every tool against live data
+```
+
+## Built with Claude Code
+
+This was built in one session with [Claude Code](https://claude.com/claude-code). I chose what it should be and how it should look, and checked the result in a browser at desktop and phone sizes. The agent wrote the code against those decisions. `CLAUDE.md` holds the notes that keep future agent sessions consistent.
+
+## Data and caveats
+
+Shoal reads the public, unofficial feeds behind asx.com.au and Yahoo Finance. Either could change without notice. Prices are delayed about 20 minutes, ASX public holidays aren't modelled, and ETF holdings aren't available from either feed. This is market data for building and learning, **not financial advice**.
+
+## Licence
+
+MIT

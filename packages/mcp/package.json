@@ -1,0 +1,20 @@
+{
+  "name": "shoal-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that gives AI agents live ASX market data: quotes, fundamentals, announcements, price history.",
+  "type": "module",
+  "bin": { "shoal-mcp": "./dist/index.js" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@shoal/core": "0.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": { "typescript": "^5.9.3", "@types/node": "^26.6.12" },
+  "license": "MIT"
+}

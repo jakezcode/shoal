@@ -1,0 +1,245 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+
+  /* Ink on glass cards */
+  --color-ink: oklch(23% 0.03 232);
+  --color-ink-soft: oklch(42% 0.025 232);
+  --color-ink-faint: oklch(58% 0.02 232);
+  /* Light text on the dark glass */
+  --color-mist: oklch(97% 0.01 220);
+  --color-mist-soft: oklch(86% 0.025 220);
+  --color-mist-faint: oklch(74% 0.03 220);
+
+  --color-tide: oklch(80% 0.12 205); /* active nav, focus */
+  --color-tide-deep: oklch(48% 0.1 222); /* chart line */
+  --color-up: oklch(55% 0.14 158);
+  --color-down: oklch(56% 0.19 25);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root {
+  color-scheme: dark;
+  --line-light: rgb(255 255 255 / 0.14);
+  --line-card: rgb(255 255 255 / 0.7);
+  --line-ink: rgb(12 40 56 / 0.1);
+}
+
+html {
+  background: oklch(27% 0.055 228);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100dvh;
+  font-feature-settings: "ss01", "cv11";
+}
+
+/* Numbers line up in columns everywhere. */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  letter-spacing: -0.01em;
+}
+
+/* ───────────── Background: light through water ───────────── */
+.water {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 85% 110% in oklch, oklch(62% 0.11 185) 0%, transparent 55%),
+    radial-gradient(90% 70% at 0% 0% in oklch, oklch(36% 0.08 245) 0%, transparent 60%),
+    linear-gradient(160deg in oklch, oklch(30% 0.06 235), oklch(42% 0.085 215) 55%, oklch(50% 0.09 200));
+}
+.water span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.55;
+  will-change: transform;
+  animation: drift 38s var(--ease-in-out) infinite alternate;
+}
+.water span:nth-child(1) {
+  width: 46vw; height: 46vw; left: 38%; top: -12%;
+  background: oklch(72% 0.12 200);
+}
+.water span:nth-child(2) {
+  width: 38vw; height: 38vw; left: -8%; top: 48%;
+  background: oklch(55% 0.13 245);
+  animation-duration: 46s;
+  animation-delay: -12s;
+}
+.water span:nth-child(3) {
+  width: 30vw; height: 30vw; right: -6%; top: 30%;
+  background: oklch(70% 0.11 170);
+  opacity: 0.4;
+  animation-duration: 52s;
+  animation-delay: -24s;
+}
+/* Film grain so the gradient doesn't band. */
+.water::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@keyframes drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(6vw, 5vh, 0) scale(1.12); }
+}
+
+/* ───────────── Glass layers ───────────── */
+
+/* Dark glass: sidebar and top bar. */
+.glass-dark {
+  background: linear-gradient(180deg, rgb(10 34 48 / 0.42), rgb(10 34 48 / 0.28));
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid var(--line-light);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 24px 60px -28px rgb(0 12 24 / 0.6);
+}
+
+/* The big content pane. Lighter, so the white cards inside read as raised. */
+.glass-pane {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.09));
+  backdrop-filter: blur(32px) saturate(140%);
+  -webkit-backdrop-filter: blur(32px) saturate(140%);
+  border: 1px solid rgb(255 255 255 / 0.26);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 40px 80px -40px rgb(0 12 24 / 0.55);
+}
+
+/*
+ * Cards: frosted white. No backdrop-filter of their own: inside a blurred pane it would
+ * only blur the pane's paint, so plain alpha lets the teal show through instead.
+ */
+.card {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.58));
+  border: 1px solid var(--line-card);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 1px 2px rgb(10 40 60 / 0.06),
+    0 14px 34px -18px rgb(10 40 60 / 0.35);
+  color: var(--color-ink);
+}
+
+a.card,
+button.card {
+  transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  a.card:hover,
+  button.card:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 1px 2px rgb(10 40 60 / 0.06),
+      0 22px 40px -18px rgb(10 40 60 / 0.42);
+  }
+}
+
+/* A sunken well inside a card: inputs, code, tracks. */
+.well {
+  background: rgb(12 40 56 / 0.05);
+  border: 1px solid var(--line-ink);
+}
+
+/* ───────────── Buttons ───────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.25rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms ease,
+    opacity 160ms ease;
+}
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.5; pointer-events: none; }
+.btn-ink {
+  background: var(--color-ink);
+  color: white;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 6px 16px -8px rgb(10 30 45 / 0.6);
+}
+.btn-ink:hover { background: oklch(30% 0.035 232); }
+.btn-glass {
+  background: rgb(255 255 255 / 0.55);
+  color: var(--color-ink);
+  border: 1px solid rgb(255 255 255 / 0.75);
+}
+.btn-glass:hover { background: rgb(255 255 255 / 0.75); }
+
+/* Segmented control (range tabs). */
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(12 40 56 / 0.06);
+  border: 1px solid var(--line-ink);
+}
+.seg button {
+  height: 1.75rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 550;
+  color: var(--color-ink-soft);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--color-ink);
+  color: white;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-tide);
+  outline-offset: 2px;
+}
+
+/* ───────────── Motion ───────────── */
+
+/* Content rises out of a blur on each page. Children set --i for a short stagger. */
+.rise {
+  animation: rise 520ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water span { animation: none; }
+  .rise { animation: fade 200ms ease both; }
+  .btn:active { transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+/* Scrollbars that don't break the glass. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(12 40 56 / 0.2) transparent;
+}

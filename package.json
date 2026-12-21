@@ -1,0 +1,14 @@
+{
+  "name": "shoal",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/core", "packages/mcp", "apps/web"],
+  "scripts": {
+    "build": "npm run build -w @shoal/core && npm run build -w shoal-mcp && npm run build -w @shoal/web",
+    "dev": "npm run build -w @shoal/core && npm run dev -w @shoal/web",
+    "test": "npm run test -w @shoal/core",
+    "typecheck": "npm run build -w @shoal/core && npm run typecheck --workspaces --if-present",
+    "smoke": "npm run build -w @shoal/core && npm run build -w shoal-mcp && node packages/mcp/scripts/smoke.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
